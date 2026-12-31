@@ -1196,9 +1196,7 @@ bool CvCapture_FFMPEG::open(const char* _filename, int index, const Ptr<IStreamR
       input_format = av_find_input_format(entry->value);
     }
 
-#ifdef HAVE_FFMPEG_LIBAVDEVICE
-    AVDeviceInfoList* device_list = nullptr;
-#endif
+    std::string device_name;
     if (index >= 0)
     {
 #ifdef HAVE_FFMPEG_LIBAVDEVICE
@@ -1220,19 +1218,23 @@ bool CvCapture_FFMPEG::open(const char* _filename, int index, const Ptr<IStreamR
             backend = "avfoundation";
 #endif
         }
+        AVDeviceInfoList* device_list = nullptr;
         avdevice_list_input_sources(nullptr, backend, nullptr, &device_list);
         if (!device_list)
         {
             CV_LOG_ONCE_WARNING(NULL, "VIDEOIO/FFMPEG: Failed list devices for backend " << backend);
             return false;
         }
-        if (index >= device_list->nb_devices)
+        const int nb_devices = device_list->nb_devices;
+        if (index < nb_devices)
+            device_name = device_list->devices[index]->device_name;
+        avdevice_free_list_devices(&device_list);
+        if (index >= nb_devices)
         {
-            const int nb_devices = device_list->nb_devices;
-            avdevice_free_list_devices(&device_list);
-            CV_CheckLT(index, nb_devices, "VIDEOIO/FFMPEG: Camera index out of range");
+            CV_LOG_WARNING(NULL, "VIDEOIO/FFMPEG: Camera index out of range: " << index << " (devices found: " << nb_devices << ")");
+            return false;
         }
-        _filename = device_list->devices[index]->device_name;
+        _filename = device_name.c_str();
 #else
         CV_LOG_ONCE_WARNING(NULL, "VIDEOIO/FFMPEG: OpenCV should be configured with libavdevice to open a camera device");
         return false;
@@ -1300,13 +1302,6 @@ bool CvCapture_FFMPEG::open(const char* _filename, int index, const Ptr<IStreamR
         ic->pb = avio_context;
     }
     int err = avformat_open_input(&ic, _filename, input_format, &dict);
-#ifdef HAVE_FFMPEG_LIBAVDEVICE
-    if (device_list)
-    {
-        avdevice_free_list_devices(&device_list);
-        device_list = nullptr;
-    }
-#endif
 
     if (err < 0)
     {
