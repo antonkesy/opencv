@@ -181,8 +181,8 @@ VideoWriter_IntelMFX::~VideoWriter_IntelMFX()
         while (write_one(dummy)) {}
         DBG(cout << "====== Drain Finished" << endl);
     }
+    cleanup(encoder); // may still use the bitstream buffer and the surfaces
     cleanup(bs);
-    cleanup(encoder);
     cleanup(pool);
     cleanup(plugin);
     cleanup(session);
