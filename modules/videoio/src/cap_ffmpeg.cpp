@@ -209,8 +209,11 @@ public:
 
         // if UMat, try GPU to GPU copy using OpenCL extensions
         if (image.isUMat()) {
-            if (ffmpegWriter->writeHWFrame(image)) {
-                return true;
+            bool written = false;
+            if (ffmpegWriter->writeHWFrame(image, written)) {
+                if (!written)
+                    CV_LOG_WARNING(NULL, "FFmpeg: Failed to write frame");
+                return written;
             }
         }
 

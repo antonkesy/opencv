@@ -2461,7 +2461,9 @@ struct CvVideoWriter_FFMPEG
                double fps, int width, int height, const VideoWriterParameters& params );
     void close();
     bool writeFrame( const unsigned char* data, int step, int width, int height, int cn, int origin );
-    bool writeHWFrame(cv::InputArray input);
+    // returns false if the frame was not sent to the encoder (caller may use writeFrame instead),
+    // otherwise 'written' holds the encoding/muxing result
+    bool writeHWFrame(cv::InputArray input, bool& written);
     double getProperty(int propId) const;
     bool setProperty(int, double);
 
@@ -3089,7 +3091,8 @@ bool CvVideoWriter_FFMPEG::writeFrame( const unsigned char* data, int step, int 
     return ret;
 }
 
-bool CvVideoWriter_FFMPEG::writeHWFrame(cv::InputArray input) {
+bool CvVideoWriter_FFMPEG::writeHWFrame(cv::InputArray input, bool& written) {
+    written = false;
 #if USE_AV_HW_CODECS
     if (!video_st || !context || !context->hw_frames_ctx || !context->hw_device_ctx)
         return false;
@@ -3117,7 +3120,9 @@ bool CvVideoWriter_FFMPEG::writeHWFrame(cv::InputArray input) {
 
     av_frame_free(&hw_frame);
 
-    return ret_write >= 0 || ret_write == AVERROR(EAGAIN);
+    // AVERROR(EAGAIN): continue sending input, not an error
+    written = (ret_write >= 0 || ret_write == AVERROR(EAGAIN));
+    return true;
 #else
     CV_UNUSED(input);
     return false;
