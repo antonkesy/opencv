@@ -182,8 +182,8 @@ VideoWriter_IntelMFX::~VideoWriter_IntelMFX()
         DBG(cout << "====== Drain Finished" << endl);
     }
     cleanup(bs);
-    cleanup(pool);
     cleanup(encoder);
+    cleanup(pool);
     cleanup(plugin);
     cleanup(session);
     cleanup(deviceHandler);
