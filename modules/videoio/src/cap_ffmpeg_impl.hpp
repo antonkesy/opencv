@@ -1226,7 +1226,12 @@ bool CvCapture_FFMPEG::open(const char* _filename, int index, const Ptr<IStreamR
             CV_LOG_ONCE_WARNING(NULL, "VIDEOIO/FFMPEG: Failed list devices for backend " << backend);
             return false;
         }
-        CV_CheckLT(index, device_list->nb_devices, "VIDEOIO/FFMPEG: Camera index out of range");
+        if (index >= device_list->nb_devices)
+        {
+            const int nb_devices = device_list->nb_devices;
+            avdevice_free_list_devices(&device_list);
+            CV_CheckLT(index, nb_devices, "VIDEOIO/FFMPEG: Camera index out of range");
+        }
         _filename = device_list->devices[index]->device_name;
 #else
         CV_LOG_ONCE_WARNING(NULL, "VIDEOIO/FFMPEG: OpenCV should be configured with libavdevice to open a camera device");
