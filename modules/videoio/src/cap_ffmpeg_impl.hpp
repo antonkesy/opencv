@@ -3112,12 +3112,12 @@ bool CvVideoWriter_FFMPEG::writeHWFrame(cv::InputArray input) {
 
     // encode
     hw_frame->pts = frame_idx;
-    icv_av_write_frame_FFMPEG( oc, video_st, context, outbuf, outbuf_size, hw_frame, frame_idx);
+    int ret_write = icv_av_write_frame_FFMPEG( oc, video_st, context, outbuf, outbuf_size, hw_frame, frame_idx);
     frame_idx++;
 
     av_frame_free(&hw_frame);
 
-    return true;
+    return ret_write >= 0 || ret_write == AVERROR(EAGAIN);
 #else
     CV_UNUSED(input);
     return false;
