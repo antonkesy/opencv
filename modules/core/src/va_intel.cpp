@@ -246,15 +246,16 @@ static void copy_convert_nv12_to_bgr(const VAImage& image, const unsigned char* 
 
     for (int y = 0; y < bgr.rows; y += 2)
     {
-        const unsigned char* srcY1 = srcY0 + srcStepY;
-        unsigned char *dst1 = dst0 + dstStep;
+        const unsigned char* srcY1 = y + 1 < bgr.rows ? srcY0 + srcStepY : srcY0;
+        unsigned char *dst1 = y + 1 < bgr.rows ? dst0 + dstStep : dst0;
 
         for (int x = 0; x < bgr.cols; x += 2)
         {
+            const int x1 = x + 1 < bgr.cols ? x + 1 : x;
             float Y0 = float(srcY0[x+0]);
-            float Y1 = float(srcY0[x+1]);
+            float Y1 = float(srcY0[x1]);
             float Y2 = float(srcY1[x+0]);
-            float Y3 = float(srcY1[x+1]);
+            float Y3 = float(srcY1[x1]);
 
             float U = float(srcUV[2*(x/2)+0]) - d2;
             float V = float(srcUV[2*(x/2)+1]) - d2;
@@ -272,17 +273,17 @@ static void copy_convert_nv12_to_bgr(const VAImage& image, const unsigned char* 
             dst0[(x+0)*NCHANNELS+1] = saturate_cast<unsigned char>(Y0 + guv);
             dst0[(x+0)*NCHANNELS+2] = saturate_cast<unsigned char>(Y0 + ruv);
 
-            dst0[(x+1)*NCHANNELS+0] = saturate_cast<unsigned char>(Y1 + buv);
-            dst0[(x+1)*NCHANNELS+1] = saturate_cast<unsigned char>(Y1 + guv);
-            dst0[(x+1)*NCHANNELS+2] = saturate_cast<unsigned char>(Y1 + ruv);
+            dst0[x1*NCHANNELS+0] = saturate_cast<unsigned char>(Y1 + buv);
+            dst0[x1*NCHANNELS+1] = saturate_cast<unsigned char>(Y1 + guv);
+            dst0[x1*NCHANNELS+2] = saturate_cast<unsigned char>(Y1 + ruv);
 
             dst1[(x+0)*NCHANNELS+0] = saturate_cast<unsigned char>(Y2 + buv);
             dst1[(x+0)*NCHANNELS+1] = saturate_cast<unsigned char>(Y2 + guv);
             dst1[(x+0)*NCHANNELS+2] = saturate_cast<unsigned char>(Y2 + ruv);
 
-            dst1[(x+1)*NCHANNELS+0] = saturate_cast<unsigned char>(Y3 + buv);
-            dst1[(x+1)*NCHANNELS+1] = saturate_cast<unsigned char>(Y3 + guv);
-            dst1[(x+1)*NCHANNELS+2] = saturate_cast<unsigned char>(Y3 + ruv);
+            dst1[x1*NCHANNELS+0] = saturate_cast<unsigned char>(Y3 + buv);
+            dst1[x1*NCHANNELS+1] = saturate_cast<unsigned char>(Y3 + guv);
+            dst1[x1*NCHANNELS+2] = saturate_cast<unsigned char>(Y3 + ruv);
         }
 
         srcY0 = srcY1 + srcStepY;
@@ -317,26 +318,27 @@ static void copy_convert_bgr_to_nv12(const VAImage& image, const Mat& bgr, unsig
 
     for (int y = 0; y < bgr.rows; y += 2)
     {
-        const unsigned char *src1 = src0 + srcStep;
-        unsigned char* dstY1 = dstY0 + dstStepY;
+        const unsigned char *src1 = y + 1 < bgr.rows ? src0 + srcStep : src0;
+        unsigned char* dstY1 = y + 1 < bgr.rows ? dstY0 + dstStepY : dstY0;
 
         for (int x = 0; x < bgr.cols; x += 2)
         {
+            const int x1 = x + 1 < bgr.cols ? x + 1 : x;
             float B0 = float(src0[(x+0)*NCHANNELS+0]);
             float G0 = float(src0[(x+0)*NCHANNELS+1]);
             float R0 = float(src0[(x+0)*NCHANNELS+2]);
 
-            float B1 = float(src0[(x+1)*NCHANNELS+0]);
-            float G1 = float(src0[(x+1)*NCHANNELS+1]);
-            float R1 = float(src0[(x+1)*NCHANNELS+2]);
+            float B1 = float(src0[x1*NCHANNELS+0]);
+            float G1 = float(src0[x1*NCHANNELS+1]);
+            float R1 = float(src0[x1*NCHANNELS+2]);
 
             float B2 = float(src1[(x+0)*NCHANNELS+0]);
             float G2 = float(src1[(x+0)*NCHANNELS+1]);
             float R2 = float(src1[(x+0)*NCHANNELS+2]);
 
-            float B3 = float(src1[(x+1)*NCHANNELS+0]);
-            float G3 = float(src1[(x+1)*NCHANNELS+1]);
-            float R3 = float(src1[(x+1)*NCHANNELS+2]);
+            float B3 = float(src1[x1*NCHANNELS+0]);
+            float G3 = float(src1[x1*NCHANNELS+1]);
+            float R3 = float(src1[x1*NCHANNELS+2]);
 
             float Y0 = coeffs[0]*R0 + coeffs[1]*G0 + coeffs[2]*B0 + d1;
             float Y1 = coeffs[0]*R1 + coeffs[1]*G1 + coeffs[2]*B1 + d1;
@@ -347,9 +349,9 @@ static void copy_convert_bgr_to_nv12(const VAImage& image, const Mat& bgr, unsig
             float V = coeffs[5]*R0 + coeffs[6]*G0 + coeffs[7]*B0 + d2;
 
             dstY0[x+0] = saturate_cast<unsigned char>(Y0);
-            dstY0[x+1] = saturate_cast<unsigned char>(Y1);
+            dstY0[x1] = saturate_cast<unsigned char>(Y1);
             dstY1[x+0] = saturate_cast<unsigned char>(Y2);
-            dstY1[x+1] = saturate_cast<unsigned char>(Y3);
+            dstY1[x1] = saturate_cast<unsigned char>(Y3);
 
             dstUV[2*(x/2)+0] = saturate_cast<unsigned char>(U);
             dstUV[2*(x/2)+1] = saturate_cast<unsigned char>(V);
@@ -396,20 +398,21 @@ static void copy_convert_yv12_to_bgr(const VAImage& image, const unsigned char* 
     for (int y = 0; y < bgr.rows; y += 2)
     {
         const unsigned char* srcY0 = srcY_ + (srcStepY) * y;
-        const unsigned char* srcY1 = srcY0 + srcStepY;
+        const unsigned char* srcY1 = y + 1 < bgr.rows ? srcY0 + srcStepY : srcY0;
 
         const unsigned char* srcV = srcV_ + (srcStepV) * y / 2;
         const unsigned char* srcU = srcU_ + (srcStepU) * y / 2;
 
         unsigned char* dst0 = bgr.data + (dstStep) * y;
-        unsigned char* dst1 = dst0 + dstStep;
+        unsigned char* dst1 = y + 1 < bgr.rows ? dst0 + dstStep : dst0;
 
         for (int x = 0; x < bgr.cols; x += 2)
         {
+            const int x1 = x + 1 < bgr.cols ? x + 1 : x;
             float Y0 = float(srcY0[x+0]);
-            float Y1 = float(srcY0[x+1]);
+            float Y1 = float(srcY0[x1]);
             float Y2 = float(srcY1[x+0]);
-            float Y3 = float(srcY1[x+1]);
+            float Y3 = float(srcY1[x1]);
 
             float U = float(srcU[x/2]) - d2;
             float V = float(srcV[x/2]) - d2;
@@ -427,17 +430,17 @@ static void copy_convert_yv12_to_bgr(const VAImage& image, const unsigned char* 
             dst0[(x+0)*NCHANNELS+1] = saturate_cast<unsigned char>(Y0 + guv);
             dst0[(x+0)*NCHANNELS+2] = saturate_cast<unsigned char>(Y0 + ruv);
 
-            dst0[(x+1)*NCHANNELS+0] = saturate_cast<unsigned char>(Y1 + buv);
-            dst0[(x+1)*NCHANNELS+1] = saturate_cast<unsigned char>(Y1 + guv);
-            dst0[(x+1)*NCHANNELS+2] = saturate_cast<unsigned char>(Y1 + ruv);
+            dst0[x1*NCHANNELS+0] = saturate_cast<unsigned char>(Y1 + buv);
+            dst0[x1*NCHANNELS+1] = saturate_cast<unsigned char>(Y1 + guv);
+            dst0[x1*NCHANNELS+2] = saturate_cast<unsigned char>(Y1 + ruv);
 
             dst1[(x+0)*NCHANNELS+0] = saturate_cast<unsigned char>(Y2 + buv);
             dst1[(x+0)*NCHANNELS+1] = saturate_cast<unsigned char>(Y2 + guv);
             dst1[(x+0)*NCHANNELS+2] = saturate_cast<unsigned char>(Y2 + ruv);
 
-            dst1[(x+1)*NCHANNELS+0] = saturate_cast<unsigned char>(Y3 + buv);
-            dst1[(x+1)*NCHANNELS+1] = saturate_cast<unsigned char>(Y3 + guv);
-            dst1[(x+1)*NCHANNELS+2] = saturate_cast<unsigned char>(Y3 + ruv);
+            dst1[x1*NCHANNELS+0] = saturate_cast<unsigned char>(Y3 + buv);
+            dst1[x1*NCHANNELS+1] = saturate_cast<unsigned char>(Y3 + guv);
+            dst1[x1*NCHANNELS+2] = saturate_cast<unsigned char>(Y3 + ruv);
         }
     }
 }
@@ -473,31 +476,32 @@ static void copy_convert_bgr_to_yv12(const VAImage& image, const Mat& bgr, unsig
     for (int y = 0; y < bgr.rows; y += 2)
     {
         unsigned char* dstY0 = dstY_ + (dstStepY) * y;
-        unsigned char* dstY1 = dstY0 + dstStepY;
+        unsigned char* dstY1 = y + 1 < bgr.rows ? dstY0 + dstStepY : dstY0;
 
         unsigned char* dstV = dstV_ + (dstStepV) * y / 2;
         unsigned char* dstU = dstU_ + (dstStepU) * y / 2;
 
         const unsigned char* src0 = bgr.data + (srcStep) * y;
-        const unsigned char* src1 = src0 + srcStep;
+        const unsigned char* src1 = y + 1 < bgr.rows ? src0 + srcStep : src0;
 
         for (int x = 0; x < bgr.cols; x += 2)
         {
+            const int x1 = x + 1 < bgr.cols ? x + 1 : x;
             float B0 = float(src0[(x+0)*NCHANNELS+0]);
             float G0 = float(src0[(x+0)*NCHANNELS+1]);
             float R0 = float(src0[(x+0)*NCHANNELS+2]);
 
-            float B1 = float(src0[(x+1)*NCHANNELS+0]);
-            float G1 = float(src0[(x+1)*NCHANNELS+1]);
-            float R1 = float(src0[(x+1)*NCHANNELS+2]);
+            float B1 = float(src0[x1*NCHANNELS+0]);
+            float G1 = float(src0[x1*NCHANNELS+1]);
+            float R1 = float(src0[x1*NCHANNELS+2]);
 
             float B2 = float(src1[(x+0)*NCHANNELS+0]);
             float G2 = float(src1[(x+0)*NCHANNELS+1]);
             float R2 = float(src1[(x+0)*NCHANNELS+2]);
 
-            float B3 = float(src1[(x+1)*NCHANNELS+0]);
-            float G3 = float(src1[(x+1)*NCHANNELS+1]);
-            float R3 = float(src1[(x+1)*NCHANNELS+2]);
+            float B3 = float(src1[x1*NCHANNELS+0]);
+            float G3 = float(src1[x1*NCHANNELS+1]);
+            float R3 = float(src1[x1*NCHANNELS+2]);
 
             float Y0 = coeffs[0]*R0 + coeffs[1]*G0 + coeffs[2]*B0 + d1;
             float Y1 = coeffs[0]*R1 + coeffs[1]*G1 + coeffs[2]*B1 + d1;
@@ -508,9 +512,9 @@ static void copy_convert_bgr_to_yv12(const VAImage& image, const Mat& bgr, unsig
             float V = coeffs[5]*R0 + coeffs[6]*G0 + coeffs[7]*B0 + d2;
 
             dstY0[x+0] = saturate_cast<unsigned char>(Y0);
-            dstY0[x+1] = saturate_cast<unsigned char>(Y1);
+            dstY0[x1] = saturate_cast<unsigned char>(Y1);
             dstY1[x+0] = saturate_cast<unsigned char>(Y2);
-            dstY1[x+1] = saturate_cast<unsigned char>(Y3);
+            dstY1[x1] = saturate_cast<unsigned char>(Y3);
 
             dstU[x/2] = saturate_cast<unsigned char>(U);
             dstV[x/2] = saturate_cast<unsigned char>(V);
