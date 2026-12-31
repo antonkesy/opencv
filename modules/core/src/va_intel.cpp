@@ -73,6 +73,27 @@ public:
     clEnqueueReleaseVA_APIMediaSurfacesINTEL_fn  clEnqueueReleaseVA_APIMediaSurfacesINTEL;
 };
 
+// Y and UV images of a VA surface; releases them, and the surface if still acquired, on scope exit
+struct VASurfaceImages
+{
+    VASurfaceImages(VAAPIInterop* interop_, cl_command_queue q_) : interop(interop_), q(q_) {}
+    ~VASurfaceImages()
+    {
+        if (acquired)
+        {
+            interop->clEnqueueReleaseVA_APIMediaSurfacesINTEL(q, 2, mem, 0, NULL, NULL);
+            clFinish(q);
+        }
+        for (cl_mem m : mem)
+            if (m)
+                clReleaseMemObject(m);
+    }
+    VAAPIInterop* interop;
+    cl_command_queue q;
+    cl_mem mem[2] = { NULL, NULL };
+    bool acquired = false;
+};
+
 #endif // HAVE_VA_INTEL
 
 namespace ocl {
@@ -560,35 +581,30 @@ void convertToVASurface(VADisplay display, InputArray src, VASurfaceID surface, 
 
         cl_int status = 0;
 
-        cl_mem clImageY = interop->clCreateFromVA_APIMediaSurfaceINTEL(context, CL_MEM_WRITE_ONLY, &surface, 0, &status);
+        cl_command_queue q = (cl_command_queue)ocl_context.getQueue().ptr();
+        VASurfaceImages images(interop, q);
+
+        images.mem[0] = interop->clCreateFromVA_APIMediaSurfaceINTEL(context, CL_MEM_WRITE_ONLY, &surface, 0, &status);
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clCreateFromVA_APIMediaSurfaceINTEL failed (Y plane)");
-        cl_mem clImageUV = interop->clCreateFromVA_APIMediaSurfaceINTEL(context, CL_MEM_WRITE_ONLY, &surface, 1, &status);
+        images.mem[1] = interop->clCreateFromVA_APIMediaSurfaceINTEL(context, CL_MEM_WRITE_ONLY, &surface, 1, &status);
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clCreateFromVA_APIMediaSurfaceINTEL failed (UV plane)");
 
-        cl_command_queue q = (cl_command_queue)ocl_context.getQueue().ptr();
-
-        cl_mem images[2] = { clImageY, clImageUV };
-        status = interop->clEnqueueAcquireVA_APIMediaSurfacesINTEL(q, 2, images, 0, NULL, NULL);
+        status = interop->clEnqueueAcquireVA_APIMediaSurfacesINTEL(q, 2, images.mem, 0, NULL, NULL);
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clEnqueueAcquireVA_APIMediaSurfacesINTEL failed");
-        if (!ocl::ocl_convert_bgr_to_nv12(clBuffer, (int)u.step[0], u.cols, u.rows, clImageY, clImageUV))
+        images.acquired = true;
+        if (!ocl::ocl_convert_bgr_to_nv12(clBuffer, (int)u.step[0], u.cols, u.rows, images.mem[0], images.mem[1]))
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: ocl_convert_bgr_to_nv12 failed");
-        interop->clEnqueueReleaseVA_APIMediaSurfacesINTEL(q, 2, images, 0, NULL, NULL);
+        images.acquired = false;
+        status = interop->clEnqueueReleaseVA_APIMediaSurfacesINTEL(q, 2, images.mem, 0, NULL, NULL);
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clEnqueueReleaseVA_APIMediaSurfacesINTEL failed");
 
         status = clFinish(q); // TODO Use events
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clFinish failed");
-
-        status = clReleaseMemObject(clImageY); // TODO RAII
-        if (status != CL_SUCCESS)
-            CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clReleaseMem failed (Y plane)");
-        status = clReleaseMemObject(clImageUV);
-        if (status != CL_SUCCESS)
-            CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clReleaseMem failed (UV plane)");
     }
     else
 # endif // HAVE_VA_INTEL
@@ -697,35 +713,30 @@ void convertFromVASurface(VADisplay display, VASurfaceID surface, Size size, Out
 
         cl_int status = 0;
 
-        cl_mem clImageY = interop->clCreateFromVA_APIMediaSurfaceINTEL(context, CL_MEM_READ_ONLY, &surface, 0, &status);
+        cl_command_queue q = (cl_command_queue)ocl_context.getQueue().ptr();
+        VASurfaceImages images(interop, q);
+
+        images.mem[0] = interop->clCreateFromVA_APIMediaSurfaceINTEL(context, CL_MEM_READ_ONLY, &surface, 0, &status);
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clCreateFromVA_APIMediaSurfaceINTEL failed (Y plane)");
-        cl_mem clImageUV = interop->clCreateFromVA_APIMediaSurfaceINTEL(context, CL_MEM_READ_ONLY, &surface, 1, &status);
+        images.mem[1] = interop->clCreateFromVA_APIMediaSurfaceINTEL(context, CL_MEM_READ_ONLY, &surface, 1, &status);
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clCreateFromVA_APIMediaSurfaceINTEL failed (UV plane)");
 
-        cl_command_queue q = (cl_command_queue)ocl_context.getQueue().ptr();
-
-        cl_mem images[2] = { clImageY, clImageUV };
-        status = interop->clEnqueueAcquireVA_APIMediaSurfacesINTEL(q, 2, images, 0, NULL, NULL);
+        status = interop->clEnqueueAcquireVA_APIMediaSurfacesINTEL(q, 2, images.mem, 0, NULL, NULL);
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clEnqueueAcquireVA_APIMediaSurfacesINTEL failed");
-        if (!ocl::ocl_convert_nv12_to_bgr(clImageY, clImageUV, clBuffer, (int)u.step[0], u.cols, u.rows))
+        images.acquired = true;
+        if (!ocl::ocl_convert_nv12_to_bgr(images.mem[0], images.mem[1], clBuffer, (int)u.step[0], u.cols, u.rows))
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: ocl_convert_nv12_to_bgr failed");
-        status = interop->clEnqueueReleaseVA_APIMediaSurfacesINTEL(q, 2, images, 0, NULL, NULL);
+        images.acquired = false;
+        status = interop->clEnqueueReleaseVA_APIMediaSurfacesINTEL(q, 2, images.mem, 0, NULL, NULL);
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clEnqueueReleaseVA_APIMediaSurfacesINTEL failed");
 
         status = clFinish(q); // TODO Use events
         if (status != CL_SUCCESS)
             CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clFinish failed");
-
-        status = clReleaseMemObject(clImageY); // TODO RAII
-        if (status != CL_SUCCESS)
-            CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clReleaseMem failed (Y plane)");
-        status = clReleaseMemObject(clImageUV);
-        if (status != CL_SUCCESS)
-            CV_Error(cv::Error::OpenCLApiCallError, "OpenCL: clReleaseMem failed (UV plane)");
     }
     else
 # endif // HAVE_VA_INTEL
